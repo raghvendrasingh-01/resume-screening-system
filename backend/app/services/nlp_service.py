@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import re
 import threading
+from collections import OrderedDict
 from functools import lru_cache
 
 # sentence_transformers is imported lazily inside helpers to speed up app boot
@@ -74,30 +75,45 @@ def encode(texts: list[str]):
     )
 
 
-@lru_cache(maxsize=256)
-def _encode_one_cached(text: str):
-    """Encode and cache a single text's embedding (keyed by exact content).
-
-    The chatbot re-embeds the same résumé/JD chunks on every turn; caching by
-    content string avoids recomputing identical embeddings within a session.
-    """
-    return encode([text])[0]
+# Bounded in-memory cache of per-text embeddings. Encoding is deterministic, so
+# repeated requests (retrieval turns, re-scoring) can reuse vectors by content.
+_EMBED_CACHE_MAX = 512
+_embed_cache: "OrderedDict[str, object]" = OrderedDict()
+_embed_lock = threading.Lock()
 
 
 def encode_cached(texts: list[str]):
-    """Encode a list of texts, reusing cached per-text embeddings where possible.
+    """Encode a list of texts, reusing cached vectors and batching new ones.
 
-    Returns a stacked tensor in the same order as ``texts``. Falls back to a
-    plain (uncached) batch encode if stacking is unavailable for any reason.
+    Returns a stacked tensor in the same order as ``texts``. Only cache misses
+    are sent through the model, and they are encoded together in a single batch
+    for speed. Falls back to a plain batch encode if stacking is unavailable.
     """
     if not texts:
         return encode([])
     try:
         import torch
-
-        return torch.stack([_encode_one_cached(t) for t in texts])
     except Exception:
         # Any issue (e.g. torch quirk) → correctness-preserving batch encode.
+        return encode(texts)
+
+    unique_missing = list(
+        dict.fromkeys(t for t in texts if t not in _embed_cache)
+    )
+    if unique_missing:
+        vectors = encode(unique_missing)
+        with _embed_lock:
+            for text, vector in zip(unique_missing, vectors):
+                if text not in _embed_cache:
+                    _embed_cache[text] = vector
+                    _embed_cache.move_to_end(text)
+            while len(_embed_cache) > _EMBED_CACHE_MAX:
+                _embed_cache.popitem(last=False)
+
+    try:
+        with _embed_lock:
+            return torch.stack([_embed_cache[t] for t in texts])
+    except Exception:
         return encode(texts)
 
 
@@ -130,7 +146,7 @@ def compute_similarity(resume_text: str, jd_text: str) -> float:
     if not jd_text or not jd_text.strip():
         raise EmptyTextError("Job description text is empty.")
 
-    embeddings = encode([resume_text, jd_text])
+    embeddings = encode_cached([resume_text, jd_text])
     return _cosine_pct(embeddings[0], embeddings[1])
 
 
@@ -206,9 +222,14 @@ def compute_score_breakdown(
     if not resume_text.strip() or not jd_text.strip():
         return {"semantic_similarity": 0.0, "skills_coverage": 0.0, "sections": []}
 
-    # Overall semantic similarity (same basis as match_score).
-    jd_embedding = encode([jd_text])[0]
-    resume_embedding = encode([resume_text])[0]
+    # Whole-document vectors are already cached by compute_similarity; only
+    # unseen section texts need encoding. Batch everything in one encode call.
+    sections = _split_sections(resume_text)
+    section_labels = list(sections.keys())
+    section_texts = [sections[label] for label in section_labels]
+    vectors = encode_cached([jd_text, resume_text, *section_texts])
+    jd_embedding = vectors[0]
+    resume_embedding = vectors[1]
     semantic = _cosine_pct(resume_embedding, jd_embedding)
 
     # Skills coverage from the already-computed skill analysis.
@@ -217,11 +238,10 @@ def compute_score_breakdown(
     coverage = round(100.0 * len(matched) / len(required), 2) if required else 0.0
 
     # Per-section similarity against the JD.
-    section_scores: list[dict] = []
-    for label, text in _split_sections(resume_text).items():
-        section_scores.append(
-            {"section": label, "score": _cosine_pct(encode([text])[0], jd_embedding)}
-        )
+    section_scores: list[dict] = [
+        {"section": label, "score": _cosine_pct(vectors[2 + idx], jd_embedding)}
+        for idx, label in enumerate(section_labels)
+    ]
 
     return {
         "semantic_similarity": semantic,

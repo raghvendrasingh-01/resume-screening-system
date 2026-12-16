@@ -1,5 +1,6 @@
 import { useState } from "react";
 import ModelSelector from "./ModelSelector";
+import DecryptedText from "./reactbits/DecryptedText";
 
 function parseDiffImprovement(raw) {
   const text = String(raw || "").trim();
@@ -35,23 +36,22 @@ function ModelTelemetry({ requestedModel, modelUsed, latencyMs, models }) {
   const latency = formatLatency(latencyMs);
 
   return (
-    <div className="telemetry-bar">
-      <span className="telemetry-pill">
-        <span className="telemetry-pill__label">MODEL</span>
-        <span className="telemetry-pill__value mono" title={modelUsed}>
-          {findName(modelUsed)}
-        </span>
-        <span className="telemetry-pill__id mono">{modelUsed}</span>
+    <div className="telemetry">
+      <span className="telemetry__item">
+        <span className="mono">Model</span>
+        <b>{findName(modelUsed)}</b>
+        <code className="mono">{modelUsed}</code>
       </span>
       {latency && (
-        <span className="telemetry-pill telemetry-pill--latency">
-          <span className="telemetry-pill__label">LATENCY</span>
-          <span className="telemetry-pill__value mono tnum">{latency}</span>
+        <span className="telemetry__item">
+          <span className="mono">Latency</span>
+          <b className="tnum">{latency}</b>
         </span>
       )}
       {didFailover && (
-        <span className="telemetry-pill telemetry-pill--failover">
-          Failover → <span className="mono">{modelUsed}</span>
+        <span className="telemetry__item telemetry__item--alert">
+          <span className="mono">Failover</span>
+          <b className="mono">{modelUsed}</b>
         </span>
       )}
     </div>
@@ -65,38 +65,32 @@ function BulletRewriteCard({ item, copyKey, copiedKey, onCopy }) {
   return (
     <div className="diff-card">
       <div className="diff-card__header">
-        <span className="diff-card__tag mono">
-          {parsed.isDiff ? "ORIGINAL → IMPROVED" : "REWRITE SUGGESTION"}
+        <span className="mono">
+          {parsed.isDiff ? "Original → improved" : "Rewrite suggestion"}
         </span>
         <button
           type="button"
-          className={`copy-btn${isCopied ? " copy-btn--copied" : ""}`}
+          className={`copy-btn${isCopied ? " is-copied" : ""}`}
           onClick={() => onCopy(copyKey, parsed.improved)}
         >
           {isCopied ? "Copied ✓" : "Copy"}
         </button>
       </div>
       {parsed.isDiff && (
-        <div className="diff-card__row diff-card__row--original">
-          <span className="diff-card__prefix mono">-</span>
+        <div className="diff-row diff-row--original">
+          <span className="diff-row__prefix mono">−</span>
           <span>{parsed.original}</span>
         </div>
       )}
-      <div className="diff-card__row diff-card__row--improved">
-        <span className="diff-card__prefix mono">+</span>
+      <div className="diff-row diff-row--improved">
+        <span className="diff-row__prefix mono">+</span>
         <span>{parsed.improved}</span>
       </div>
     </div>
   );
 }
 
-function SuggestionBody({
-  suggestions,
-  models,
-  keyPrefix,
-  copiedKey,
-  onCopy,
-}) {
+function SuggestionBody({ suggestions, models, keyPrefix, copiedKey, onCopy }) {
   if (!suggestions) return null;
 
   return (
@@ -109,39 +103,56 @@ function SuggestionBody({
       />
 
       {suggestions.fit_summary && (
-        <blockquote className="ai-summary">{suggestions.fit_summary}</blockquote>
+        <blockquote className="ai-pullquote">
+          <span className="ai-pullquote__mark mono" aria-hidden="true">
+            “
+          </span>
+          {suggestions.fit_summary}
+        </blockquote>
       )}
 
       {suggestions.strengths?.length > 0 && (
-        <div className="ai-block">
-          <h3 className="ai-block__title">Strengths</h3>
-          <ul className="ai-bullet-list">
+        <section className="ai-block">
+          <header className="ai-block__head">
+            <span className="mono">01</span>
+            <h4>Strengths</h4>
+          </header>
+          <ul className="ai-list ai-list--plus">
             {suggestions.strengths.map((item, idx) => (
-              <li key={idx}>{item}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {suggestions.gap_advice?.length > 0 && (
-        <div className="ai-block">
-          <h3 className="ai-block__title">Closing the Gaps</h3>
-          <ul className="ai-gap-list">
-            {suggestions.gap_advice.map((g, idx) => (
-              <li key={idx} className="ai-gap-item">
-                {g.skill && (
-                  <span className="ai-gap-item__skill">{g.skill}</span>
-                )}
-                <span className="ai-gap-item__advice">{g.how_to_address}</span>
+              <li key={idx}>
+                <span aria-hidden="true">+</span>
+                {item}
               </li>
             ))}
           </ul>
-        </div>
+        </section>
+      )}
+
+      {suggestions.gap_advice?.length > 0 && (
+        <section className="ai-block">
+          <header className="ai-block__head">
+            <span className="mono">02</span>
+            <h4>Closing the gaps</h4>
+          </header>
+          <ul className="gap-list">
+            {suggestions.gap_advice.map((g, idx) => (
+              <li key={idx} className="gap-item">
+                {g.skill && (
+                  <span className="gap-item__skill mono">{g.skill}</span>
+                )}
+                <p>{g.how_to_address}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {suggestions.resume_improvements?.length > 0 && (
-        <div className="ai-block">
-          <h3 className="ai-block__title">Bullet Rewrites</h3>
+        <section className="ai-block">
+          <header className="ai-block__head">
+            <span className="mono">03</span>
+            <h4>Bullet rewrites</h4>
+          </header>
           <div className="diff-stack">
             {suggestions.resume_improvements.map((item, idx) => (
               <BulletRewriteCard
@@ -153,18 +164,24 @@ function SuggestionBody({
               />
             ))}
           </div>
-        </div>
+        </section>
       )}
 
       {suggestions.next_steps?.length > 0 && (
-        <div className="ai-block">
-          <h3 className="ai-block__title">Recommended Next Steps</h3>
-          <ol className="ai-step-list">
+        <section className="ai-block">
+          <header className="ai-block__head">
+            <span className="mono">04</span>
+            <h4>Recommended next steps</h4>
+          </header>
+          <ol className="ai-steps">
             {suggestions.next_steps.map((step, idx) => (
-              <li key={idx}>{step}</li>
+              <li key={idx}>
+                <span className="mono">{String(idx + 1).padStart(2, "0")}</span>
+                <p>{step}</p>
+              </li>
             ))}
           </ol>
-        </div>
+        </section>
       )}
     </div>
   );
@@ -212,54 +229,67 @@ export default function AiSuggestions({
 
   return (
     <div className="intel-panel">
-      <div className="intel-panel__header">
-        <div>
-          <h3 className="intel-panel__title">
-            {compareMode ? "Side-by-Side Model Comparison" : "AI Career Guidance"}
+      <header className="ai-head">
+        <div className="ai-head__copy">
+          <p className="eyebrow">
+            {compareMode ? "Parallel read" : "AI career guidance"}
+          </p>
+          <h3 className="ai-head__title">
+            {compareMode ? "Two models. One role." : "Read the fine print."}
           </h3>
-          <p className="intel-panel__subtitle">
+          <p className="ai-head__sub">
             {compareMode
-              ? "Run two models in parallel via Promise.allSettled to compare strengths, gaps, and bullet rewrites."
-              : "Tailored strengths, gap remediation, and ATS bullet rewrites."}
+              ? "Run two models in parallel and compare strengths, gap advice, and bullet rewrites side by side."
+              : "Tailored strengths, gap remediation, and ATS bullet rewrites — grounded in your résumé and the target role."}
           </p>
         </div>
 
-        <div className="intel-panel__controls">
+        <div className="ai-head__controls">
           {!compareMode && selectedModel && (
             <button
               type="button"
-              className="btn btn--outline btn--sm"
+              className="text-btn"
               onClick={onRegenerate}
               disabled={loading}
             >
               {loading ? "Running…" : "Regenerate"}
             </button>
           )}
+
           <button
             type="button"
             role="switch"
             aria-checked={compareMode}
-            className={`compare-toggle${
-              compareMode ? " compare-toggle--active" : ""
-            }`}
+            className={`compare-switch${compareMode ? " is-active" : ""}`}
             onClick={() => onToggleCompareMode(!compareMode)}
           >
-            <span className="compare-toggle__dot" aria-hidden="true" />
-            Compare 2 Models
+            <span className="compare-switch__track" aria-hidden="true">
+              <i />
+            </span>
+            Compare 2 models
           </button>
         </div>
-      </div>
+      </header>
 
       {!compareMode && (
         <>
           {loading && (
             <div className="panel-loading">
-              <span className="spinner-inline" aria-hidden="true" />
-              <span>Generating structured ATS guidance…</span>
+              <span className="spinner" aria-hidden="true" />
+              <span className="mono">
+                <DecryptedText
+                  text="Generating structured ATS guidance"
+                  animateOn="view"
+                  speed={32}
+                  maxIterations={10}
+                  className="panel-loading__text"
+                  encryptedClassName="panel-loading__char"
+                />
+              </span>
             </div>
           )}
 
-          {!loading && error && <p className="alert alert--warn">{error}</p>}
+          {!loading && error && <p className="alert alert--error">{error}</p>}
 
           {!loading && !error && suggestions && (
             <SuggestionBody
@@ -274,10 +304,10 @@ export default function AiSuggestions({
       )}
 
       {compareMode && (
-        <div className="compare-workspace">
-          <div className="compare-toolbar">
-            <div className="compare-picker">
-              <span className="eyebrow">Model A</span>
+        <div className="compare">
+          <div className="compare__toolbar">
+            <div className="compare__picker">
+              <span className="mono">Model A</span>
               <ModelSelector
                 models={models}
                 selectedId={modelA}
@@ -286,8 +316,8 @@ export default function AiSuggestions({
                 ariaLabel="Select Model A"
               />
             </div>
-            <div className="compare-picker">
-              <span className="eyebrow">Model B</span>
+            <div className="compare__picker">
+              <span className="mono">Model B</span>
               <ModelSelector
                 models={models}
                 selectedId={modelB}
@@ -298,39 +328,46 @@ export default function AiSuggestions({
             </div>
             <button
               type="button"
-              className="btn btn--primary compare-run-btn"
+              className="btn btn--primary compare__run"
               onClick={onRunCompare}
               disabled={compareLoading || !modelA || !modelB}
             >
-              {compareLoading ? "Comparing…" : "Run Comparison"}
+              {compareLoading ? "Comparing…" : "Run comparison"}
+              <span className="btn__arrow" aria-hidden="true">
+                →
+              </span>
             </button>
           </div>
 
           {compareLoading && (
             <div className="panel-loading">
-              <span className="spinner-inline" aria-hidden="true" />
-              <span>Running Model A and Model B in parallel…</span>
+              <span className="spinner" aria-hidden="true" />
+              <span className="mono">Running Model A and Model B in parallel…</span>
             </div>
           )}
 
           {!compareLoading && !compareResults && (
-            <div className="compare-empty">
-              Select two models above and click <strong>Run Comparison</strong> to evaluate strengths, gap advice, and bullet rewrites side-by-side.
+            <div className="compare__empty">
+              <span className="mono">No comparison yet</span>
+              <p>
+                Select two models above and run the comparison to evaluate
+                strengths, gap advice, and bullet rewrites side by side.
+              </p>
             </div>
           )}
 
           {!compareLoading && compareResults && (
-            <div className="compare-grid">
+            <div className="compare__grid">
               {[
                 { label: "Model A", entry: compareResults.a, prefix: "cmp-a" },
                 { label: "Model B", entry: compareResults.b, prefix: "cmp-b" },
               ].map(({ label, entry, prefix }) => (
-                <div key={prefix} className="compare-col">
-                  <div className="compare-col__head">
-                    <span className="eyebrow">{label}</span>
+                <div key={prefix} className="compare__col">
+                  <div className="compare__col-head">
+                    <span className="mono">{label}</span>
                   </div>
                   {entry.status === "rejected" ? (
-                    <p className="alert alert--warn">
+                    <p className="alert alert--error">
                       {entry.reason || "Model failed to respond."}
                     </p>
                   ) : (

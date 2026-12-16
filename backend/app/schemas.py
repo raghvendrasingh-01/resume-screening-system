@@ -143,6 +143,10 @@ class SuggestRequest(BaseModel):
         description="OpenRouter model ID chosen by the user. "
         "Empty string means use the server default.",
     )
+    refresh: bool = Field(
+        default=False,
+        description="Bypass the short-lived suggestion cache (Regenerate).",
+    )
 
 
 class SuggestResponse(BaseModel):

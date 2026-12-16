@@ -17,8 +17,12 @@ Design notes:
 
 from __future__ import annotations
 
+import asyncio
+import hashlib
 import json
 import logging
+import threading
+import time
 
 import httpx
 
@@ -62,15 +66,22 @@ def _build_user_prompt(
     missing_skills: list[str],
     max_chars: int,
 ) -> str:
-    """Assemble the user message sent to the LLM."""
+    """Assemble the user message sent to the LLM.
+
+    The budget is split so the JD gets ~40% and the résumé the remainder;
+    shorter JDs leave extra room for the résumé.
+    """
+    jd_limit = max(1000, (max_chars * 2) // 5)
+    jd_slice = jd_text[:jd_limit]
+    resume_slice = resume_text[: max(1000, max_chars - len(jd_slice))]
     return (
         f"MATCH SCORE: {match_score:.1f}/100\n\n"
         f"SKILLS PRESENT IN RÉSUMÉ (matched JD skills): "
         f"{', '.join(matched_skills) or 'none detected'}\n"
         f"SKILLS REQUIRED BY JD BUT MISSING FROM RÉSUMÉ: "
         f"{', '.join(missing_skills) or 'none'}\n\n"
-        f"=== JOB DESCRIPTION ===\n{jd_text[:max_chars]}\n\n"
-        f"=== RÉSUMÉ TEXT ===\n{resume_text[:max_chars]}\n\n"
+        f"=== JOB DESCRIPTION ===\n{jd_slice}\n\n"
+        f"=== RÉSUMÉ TEXT ===\n{resume_slice}\n\n"
         "Respond with a single JSON object using EXACTLY these keys: "
         f"{json.dumps(_SCHEMA_HINT)}"
     )
@@ -124,17 +135,113 @@ def _normalise(data: dict) -> dict:
     }
 
 
+# Fallback models tried (concurrently) when the selected/default model fails.
+_FALLBACK_MODELS = [
+    "openrouter/free",
+    "liquid/lfm-3-1.7b:free",
+]
+
+# Remember models that recently failed so later requests skip doomed calls.
+# This removes the repeated 402/429 latency on every AI request.
+_MODEL_COOLDOWNS: dict[str, float] = {}
+_model_cooldown_lock = threading.Lock()
+
+
+def _cooldown_seconds(status: object) -> float:
+    if status in (401, 404):
+        return 300.0
+    if status in (402, 429):
+        # Could be transient free-tier quota; retry after a short pause.
+        return 60.0
+    if status in (408, "timeout"):
+        return 20.0
+    if status == "error":
+        return 10.0
+    if isinstance(status, int) and status >= 500:
+        return 20.0
+    return 0.0
+
+
+def _is_cooling(model: str) -> bool:
+    with _model_cooldown_lock:
+        return _MODEL_COOLDOWNS.get(model, 0.0) > time.monotonic()
+
+
+def _mark_cooldown(model: str, status: object) -> None:
+    seconds = _cooldown_seconds(status)
+    if seconds <= 0:
+        return
+    with _model_cooldown_lock:
+        _MODEL_COOLDOWNS[model] = time.monotonic() + seconds
+
+
+async def _request_model(
+    client: httpx.AsyncClient,
+    url: str,
+    headers: dict[str, str],
+    model: str,
+    messages: list[dict],
+    temperature: float,
+    max_tokens: int | None,
+) -> tuple[str | None, str, int | str]:
+    """Call one model. Returns ``(content_or_none, model, status)``."""
+    payload: dict = {
+        "model": model,
+        "messages": messages,
+        "temperature": temperature,
+    }
+    if max_tokens:
+        payload["max_tokens"] = max_tokens
+    try:
+        response = await client.post(url, json=payload, headers=headers)
+    except httpx.TimeoutException:
+        logger.warning("OpenRouter timeout for model %s", model)
+        return None, model, "timeout"
+    except httpx.HTTPError as exc:
+        logger.warning("OpenRouter request error for %s: %s", model, exc)
+        return None, model, "error"
+
+    if response.status_code in (402, 429):
+        logger.warning(
+            "OpenRouter %s error on %s (Rate Limited or Unpaid)",
+            response.status_code,
+            model,
+        )
+        return None, model, response.status_code
+
+    if response.status_code != 200:
+        logger.warning(
+            "OpenRouter returned %s on %s: %s",
+            response.status_code,
+            model,
+            response.text[:500],
+        )
+        return None, model, response.status_code
+
+    try:
+        body = response.json()
+        content = body["choices"][0]["message"]["content"]
+        if not isinstance(content, str) or not content.strip():
+            logger.warning("OpenRouter returned empty content from %s", model)
+            return None, model, "empty"
+        return content, model, 200
+    except (KeyError, IndexError, ValueError, TypeError):
+        logger.warning("Unexpected response format from %s", model)
+        return None, model, "malformed"
+
+
 async def _openrouter_chat(
     messages: list[dict],
     temperature: float = 0.4,
     model_override: str = "",
+    max_tokens: int | None = None,
 ) -> tuple[str, str]:
     """Send a chat-completion request to OpenRouter and return (reply_text, model_used).
 
-    When ``model_override`` is non-empty it is used instead of the server
-    default from config, allowing the frontend to select the model.
-    If a 429 (Rate Limit) is encountered, it will automatically attempt
-    to failover to a few highly available free models.
+    The selected/default model is tried first. If it fails (or is in a short
+    cooldown after a recent 401/402/404/429/timeout), the remaining fallback
+    models are raced in parallel and the first successful reply wins. Prompt
+    and output sizes are bounded by config for predictable latency.
 
     Raises:
         LLMError: If AI is not configured, the request fails/times out, or the
@@ -148,13 +255,12 @@ async def _openrouter_chat(
         )
 
     chosen_model = model_override.strip() or settings.OPENROUTER_MODEL
-    
-    # Fallback cascade in case of 429s. We ensure the chosen model is tried first.
-    fallbacks = [
-        "google/gemma-4-26b-a4b-it:free",
-        "openrouter/free",
-    ]
-    models_to_try = [chosen_model] + [m for m in fallbacks if m != chosen_model]
+    ordered = [chosen_model] + [m for m in _FALLBACK_MODELS if m != chosen_model]
+    available = [m for m in ordered if not _is_cooling(m)]
+    if not available:
+        # Everything is cooling down — still allow a fresh attempt rather than
+        # failing outright, starting with the user's choice.
+        available = ordered
 
     url = f"{settings.OPENROUTER_BASE_URL.rstrip('/')}/chat/completions"
     headers = {
@@ -162,49 +268,77 @@ async def _openrouter_chat(
         "Content-Type": "application/json",
         "X-Title": "AI Resume Screening System",
     }
+    timeout = httpx.Timeout(
+        settings.LLM_TIMEOUT_SECONDS,
+        connect=settings.LLM_CONNECT_TIMEOUT_SECONDS,
+    )
 
-    last_error_status = 500
-    
-    async with httpx.AsyncClient(timeout=settings.LLM_TIMEOUT_SECONDS) as client:
-        for attempt_model in models_to_try:
-            payload = {
-                "model": attempt_model,
-                "messages": messages,
-                "temperature": temperature,
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + settings.LLM_TOTAL_TIMEOUT_SECONDS
+    last_error_status: int | str = 500
+    async with httpx.AsyncClient(timeout=timeout) as client:
+        # 1) Preferred model first so an explicit user choice is respected.
+        primary = available[0]
+        content, model_used, status_code = await _request_model(
+            client, url, headers, primary, messages, temperature, max_tokens
+        )
+        if content is not None:
+            return content, model_used
+        last_error_status = status_code
+        _mark_cooldown(primary, status_code)
+
+        # 2) Race the fallbacks concurrently; first valid response wins, but
+        # never wait past the overall deadline.
+        fallbacks = available[1:]
+        if fallbacks:
+            tasks = {
+                asyncio.create_task(
+                    _request_model(
+                        client,
+                        url,
+                        headers,
+                        model,
+                        messages,
+                        temperature,
+                        max_tokens,
+                    )
+                ): model
+                for model in fallbacks
             }
+            pending = set(tasks)
             try:
-                response = await client.post(url, json=payload, headers=headers)
-            except httpx.TimeoutException:
-                logger.warning("OpenRouter timeout for model %s", attempt_model)
-                continue
-            except httpx.HTTPError as exc:
-                logger.warning("OpenRouter request error for %s: %s", attempt_model, exc)
-                continue
+                while pending:
+                    remaining = deadline - loop.time()
+                    if remaining <= 0:
+                        last_error_status = "timeout"
+                        break
+                    done, pending = await asyncio.wait(
+                        pending,
+                        timeout=remaining,
+                        return_when=asyncio.FIRST_COMPLETED,
+                    )
+                    if not done:
+                        last_error_status = "timeout"
+                        break
+                    for task in done:
+                        content, model_used, status_code = task.result()
+                        if content is not None:
+                            return content, model_used
+                        last_error_status = status_code
+                        _mark_cooldown(tasks[task], status_code)
+            finally:
+                for task in pending:
+                    task.cancel()
+                if pending:
+                    await asyncio.gather(*pending, return_exceptions=True)
 
-            if response.status_code in (402, 429):
-                logger.warning("OpenRouter %s error on %s (Rate Limited or Unpaid)", response.status_code, attempt_model)
-                last_error_status = response.status_code
-                continue
-                
-            if response.status_code != 200:
-                logger.warning(
-                    "OpenRouter returned %s on %s: %s", 
-                    response.status_code, attempt_model, response.text[:500]
-                )
-                last_error_status = response.status_code
-                continue
-
-            try:
-                body = response.json()
-                content = body["choices"][0]["message"]["content"]
-                return content, attempt_model
-            except (KeyError, IndexError, ValueError):
-                logger.warning("Unexpected response format from %s", attempt_model)
-                continue
-
-    # If we exhausted all fallbacks:
     if last_error_status in (402, 429):
-        raise LLMError("The AI provider is currently overwhelmed or requires credits. Please wait a moment and try again.")
+        raise LLMError(
+            "The AI provider is currently overwhelmed or requires credits. "
+            "Please wait a moment and try again."
+        )
+    if last_error_status == "timeout":
+        raise LLMError("The AI provider timed out. Please try again.")
     raise LLMError(f"The AI provider returned an error (HTTP {last_error_status}).")
 
 
@@ -260,6 +394,33 @@ async def extract_skills_llm(text: str) -> set[str]:
         return set()
 
 
+_SUGGESTION_CACHE: dict[str, tuple[float, dict]] = {}
+_suggestion_cache_lock = threading.Lock()
+
+
+def _suggestion_cache_key(
+    resume_text: str,
+    jd_text: str,
+    match_score: float,
+    matched_skills: list[str],
+    missing_skills: list[str],
+    model: str,
+) -> str:
+    raw = json.dumps(
+        [
+            model,
+            round(float(match_score), 2),
+            matched_skills,
+            missing_skills,
+            resume_text,
+            jd_text,
+        ],
+        sort_keys=True,
+        default=str,
+    )
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
 async def generate_suggestions(
     resume_text: str,
     jd_text: str,
@@ -267,8 +428,12 @@ async def generate_suggestions(
     matched_skills: list[str],
     missing_skills: list[str],
     model_override: str = "",
+    refresh: bool = False,
 ) -> dict:
     """Call OpenRouter and return normalised AI suggestions.
+
+    Identical requests are served from a short-lived in-memory cache unless
+    ``refresh`` is true (the frontend uses that for the Regenerate action).
 
     Raises:
         LLMError: If AI is not configured, the request fails/times out, or the
@@ -276,6 +441,21 @@ async def generate_suggestions(
     """
     settings = get_settings()
     chosen_model = model_override.strip() or settings.OPENROUTER_MODEL
+    cache_key = _suggestion_cache_key(
+        resume_text,
+        jd_text,
+        match_score,
+        matched_skills,
+        missing_skills,
+        chosen_model,
+    )
+    now = time.monotonic()
+    if not refresh:
+        with _suggestion_cache_lock:
+            cached = _SUGGESTION_CACHE.get(cache_key)
+            if cached and cached[0] > now:
+                return json.loads(json.dumps(cached[1]))
+
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT},
         {
@@ -291,7 +471,10 @@ async def generate_suggestions(
         },
     ]
     content, final_model = await _openrouter_chat(
-        messages, temperature=0.4, model_override=chosen_model
+        messages,
+        temperature=0.4,
+        model_override=chosen_model,
+        max_tokens=settings.LLM_MAX_TOKENS_SUGGEST,
     )
 
     try:
@@ -302,4 +485,17 @@ async def generate_suggestions(
 
     result = _normalise(parsed)
     result["model"] = final_model
+
+    ttl = settings.SUGGESTION_CACHE_TTL_SECONDS
+    if ttl > 0:
+        with _suggestion_cache_lock:
+            # Opportunistically drop expired entries and bound cache size.
+            for key in [k for k, (exp, _) in _SUGGESTION_CACHE.items() if exp <= now]:
+                _SUGGESTION_CACHE.pop(key, None)
+            while len(_SUGGESTION_CACHE) >= 64:
+                _SUGGESTION_CACHE.pop(next(iter(_SUGGESTION_CACHE)))
+            _SUGGESTION_CACHE[cache_key] = (
+                now + ttl,
+                json.loads(json.dumps(result)),
+            )
     return result

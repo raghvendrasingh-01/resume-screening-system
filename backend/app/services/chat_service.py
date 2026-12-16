@@ -87,7 +87,11 @@ async def generate_chat_reply(
     ]
     full_messages = [{"role": "system", "content": system_prompt}, *trimmed]
 
+    settings = get_settings()
     reply, final_model = await _openrouter_chat(
-        full_messages, temperature=0.3, model_override=model_override
+        full_messages,
+        temperature=0.3,
+        model_override=model_override,
+        max_tokens=settings.LLM_MAX_TOKENS_CHAT,
     )
     return reply.strip(), final_model

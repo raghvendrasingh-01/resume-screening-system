@@ -86,15 +86,28 @@ class Settings(BaseSettings):
     # The API key is read from the environment / backend/.env and never exposed
     # to the browser — all LLM calls happen server-side.
     OPENROUTER_API_KEY: str = ""
+    # Fast, strong default; if it is unavailable the service automatically
+    # fails over to a free auto-routed model.
     OPENROUTER_MODEL: str = "openai/gpt-4o-mini"
     OPENROUTER_BASE_URL: str = "https://openrouter.ai/api/v1"
-    # Seconds to wait for the LLM before giving up (suggestions are best-effort).
-    LLM_TIMEOUT_SECONDS: float = 45.0
-    # Characters of résumé/JD sent to the LLM (keeps token cost bounded).
-    LLM_MAX_INPUT_CHARS: int = 12_000
+    # Seconds to wait for a single LLM completion before trying another model.
+    LLM_TIMEOUT_SECONDS: float = 30.0
+    # Hard cap across the whole call (primary + fallback race) so requests
+    # never hang for minutes when a provider stalls.
+    LLM_TOTAL_TIMEOUT_SECONDS: float = 40.0
+    # Keep connection setup snappy; fallbacks can race once connected.
+    LLM_CONNECT_TIMEOUT_SECONDS: float = 5.0
+    # Characters of résumé/JD sent to the LLM (keeps token cost and latency low).
+    LLM_MAX_INPUT_CHARS: int = 6_000
+    # Response caps keep generations concise and return noticeably faster.
+    LLM_MAX_TOKENS_SUGGEST: int = 1_800
+    LLM_MAX_TOKENS_CHAT: int = 900
     # When true, /analyze augments the regex skill bank with an LLM extraction
-    # pass (best-effort; only runs when an OpenRouter key is configured).
-    LLM_SKILL_EXTRACTION: bool = True
+    # pass (best-effort). Disabled by default because two extra LLM round-trips
+    # dominate /analyze latency; the curated regex bank is instant and deterministic.
+    LLM_SKILL_EXTRACTION: bool = False
+    # In-memory TTL cache for identical /suggest payloads (seconds).
+    SUGGESTION_CACHE_TTL_SECONDS: int = 600
 
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod

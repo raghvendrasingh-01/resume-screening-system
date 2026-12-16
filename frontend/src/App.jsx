@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import "./App.css";
 import {
   analyzeResume,
@@ -16,17 +17,35 @@ import ScoreBreakdown from "./components/ScoreBreakdown";
 import SkillList from "./components/SkillList";
 import AiSuggestions from "./components/AiSuggestions";
 import ChatBox from "./components/ChatBox";
+import SideRail from "./components/SideRail";
+import MobileHeader from "./components/MobileHeader";
+import Hero from "./components/Hero";
+import Marquee from "./components/Marquee";
+import SectionHead from "./components/SectionHead";
+import Method from "./components/Method";
+import SiteFooter from "./components/SiteFooter";
+import ClickSpark from "./components/reactbits/ClickSpark";
+import DecryptedText from "./components/reactbits/DecryptedText";
+import useActiveSection from "./hooks/useActiveSection";
+
+const SECTION_IDS = ["overview", "screening-room", "method"];
 
 const CHAT_GREETING = {
   role: "assistant",
   content:
-    "I have your resume, target job description, ATS breakdown, and skill gaps loaded. Ask about any missing skill, bullet rewrite, or interview prep.",
+    "The dossier is open. I have your résumé, the target job, the ATS breakdown, and the skill-gap matrix in front of me. Ask about a missing skill, a bullet rewrite, or interview prep.",
 };
 
 const ANALYZE_STEPS = [
-  "Extracting text",
-  "Scoring NLP overlap",
-  "Ready",
+  { label: "Extract text", short: "Extract" },
+  { label: "Score semantics", short: "Score" },
+  { label: "Build readout", short: "Readout" },
+];
+
+const INTEL_TABS = [
+  { id: "suggestions", number: "01", label: "Suggestions" },
+  { id: "compare", number: "02", label: "Compare" },
+  { id: "chat", number: "03", label: "Coach" },
 ];
 
 function buildChatSuggestions(analysis) {
@@ -39,13 +58,13 @@ function buildChatSuggestions(analysis) {
   const topSkill = quickWins[0] ?? missing[0];
   if (topSkill) {
     chips.push(
-      `How can I authentically highlight ${topSkill} on my resume for this role?`
+      `How can I authentically highlight ${topSkill} on my résumé for this role?`
     );
   }
   if (score < 50) {
     chips.push("Why is my ATS match score low, and what should I fix first?");
   } else if (score < 75) {
-    chips.push("What high-leverage edits would push this resume above 75?");
+    chips.push("What high-leverage edits would push this résumé above 75?");
   } else {
     chips.push("My score is strong — how can I sharpen my narrative for interviews?");
   }
@@ -57,25 +76,128 @@ function buildChatSuggestions(analysis) {
   return [...new Set(chips)].slice(0, 3);
 }
 
-function AnalyzeProgress({ activeStep }) {
+function AnalyzeProgress({ activeStep, compact = false }) {
   return (
-    <ol className="step-progress" aria-label="Analysis progress">
-      {ANALYZE_STEPS.map((label, idx) => {
+    <ol
+      className={`pipeline${compact ? " pipeline--compact" : ""}`}
+      aria-label="Analysis progress"
+    >
+      {ANALYZE_STEPS.map((step, idx) => {
         const state =
           idx < activeStep ? "done" : idx === activeStep ? "active" : "pending";
         return (
-          <li
-            key={label}
-            className={`step-progress__item step-progress__item--${state}`}
-          >
-            <span className="step-progress__marker mono tnum">
+          <li key={step.label} className={`pipeline__step pipeline__step--${state}`}>
+            <span className="pipeline__marker mono">
               {state === "done" ? "✓" : `0${idx + 1}`}
             </span>
-            <span className="step-progress__label">{label}</span>
+            <span className="pipeline__label">{step.label}</span>
+            <span className="pipeline__state mono">
+              {state === "done" ? "OK" : state === "active" ? "RUN" : "WAIT"}
+            </span>
           </li>
         );
       })}
     </ol>
+  );
+}
+
+function EmptyReadout({ onDemo, loading }) {
+  return (
+    <div className="panel readout-empty">
+      <header className="panel__head">
+        <span className="mono">Readout / standby</span>
+        <span className="mono">No specimen</span>
+      </header>
+
+      <div className="readout-empty__body">
+        <div className="readout-empty__figure" aria-hidden="true">
+          <span>00</span>
+          <i />
+        </div>
+        <div className="readout-empty__copy">
+          <p className="eyebrow">Awaiting input</p>
+          <h3>No specimen on the table.</h3>
+          <p>
+            Attach a PDF or DOCX résumé and a target job description on the
+            left, or run the sample dossier to see the instrument in motion.
+          </p>
+          <button
+            type="button"
+            className="btn btn--outline"
+            onClick={onDemo}
+            disabled={loading}
+          >
+            Load sample dossier
+            <span className="btn__arrow" aria-hidden="true">
+              →
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <ul className="readout-empty__list">
+        <li>
+          <span className="mono">01</span>
+          <div>
+            <strong>Semantic score</strong>
+            <span>Embedding similarity against the target role.</span>
+          </div>
+        </li>
+        <li>
+          <span className="mono">02</span>
+          <div>
+            <strong>Skill-gap matrix</strong>
+            <span>Matched and missing skills, ranked by JD frequency.</span>
+          </div>
+        </li>
+        <li>
+          <span className="mono">03</span>
+          <div>
+            <strong>AI readout</strong>
+            <span>Gap advice, bullet rewrites, and a grounded coach.</span>
+          </div>
+        </li>
+      </ul>
+    </div>
+  );
+}
+
+function ProcessingReadout({ activeStep }) {
+  return (
+    <div className="panel processing-panel">
+      <header className="panel__head">
+        <span className="mono">Readout / processing</span>
+        <span className="mono">
+          <DecryptedText
+            text="PLEASE HOLD"
+            animateOn="view"
+            speed={38}
+            maxIterations={8}
+            className="processing-panel__decrypt"
+            encryptedClassName="processing-panel__decrypt-char"
+          />
+        </span>
+      </header>
+
+      <div className="processing-panel__body">
+        <div className="processing-panel__figure" aria-hidden="true">
+          <span className="mono">ATS</span>
+          <span className="processing-panel__scan" />
+          <span className="processing-panel__corner processing-panel__corner--tl" />
+          <span className="processing-panel__corner processing-panel__corner--br" />
+        </div>
+
+        <div className="processing-panel__copy">
+          <p className="eyebrow">Analysis in progress</p>
+          <h3>Building the dossier.</h3>
+          <p>
+            Parsing document structure, computing MiniLM embeddings, and
+            auditing required skills.
+          </p>
+          <AnalyzeProgress activeStep={activeStep} compact />
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -84,6 +206,8 @@ export default function App() {
     const saved = localStorage.getItem(THEME_STORAGE_KEY);
     return saved === "dark" ? "dark" : "light";
   });
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const activeSection = useActiveSection(SECTION_IDS);
 
   const [apiOnline, setApiOnline] = useState(null);
   const [availableModels, setAvailableModels] = useState([]);
@@ -116,10 +240,65 @@ export default function App() {
   const [chatDraft, setChatDraft] = useState("");
   const [chatFocusSignal, setChatFocusSignal] = useState(0);
 
-  useEffect(() => {
+  const readoutRef = useRef(null);
+
+  useLayoutEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
+    document.documentElement.style.colorScheme = theme;
     localStorage.setItem(THEME_STORAGE_KEY, theme);
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute("content", theme === "dark" ? "#0B0E0B" : "#F1EDE2");
   }, [theme]);
+
+  // Smooth, origin-aware paper <-> night reveal. Uses the View Transitions
+  // API when available (clip-path circle grows from the toggle button) and
+  // falls back to a short, color-only CSS crossfade. Reduced-motion users get
+  // an immediate swap.
+  const handleThemeChange = useCallback(
+    (nextTheme, event) => {
+      if (nextTheme === theme) return;
+      const root = document.documentElement;
+      const reduceMotion =
+        typeof window.matchMedia === "function" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      if (reduceMotion) {
+        setTheme(nextTheme);
+        return;
+      }
+
+      if (typeof document.startViewTransition !== "function") {
+        root.classList.add("theme-transition");
+        setTheme(nextTheme);
+        window.setTimeout(() => root.classList.remove("theme-transition"), 420);
+        return;
+      }
+
+      const button = event?.currentTarget;
+      const rect = button?.getBoundingClientRect?.();
+      const x = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
+      const y = rect ? rect.top + rect.height / 2 : window.innerHeight / 2;
+      const radius = Math.hypot(
+        Math.max(x, window.innerWidth - x),
+        Math.max(y, window.innerHeight - y)
+      );
+
+      root.style.setProperty("--theme-x", `${x}px`);
+      root.style.setProperty("--theme-y", `${y}px`);
+      root.style.setProperty("--theme-radius", `${radius}px`);
+
+      // Freeze per-element color transitions while the browser snapshots the
+      // old/new themes, so both snapshots are clean and the reveal is crisp.
+      root.classList.add("theme-switching");
+      const transition = document.startViewTransition(() => {
+        flushSync(() => setTheme(nextTheme));
+      });
+      const cleanup = () => root.classList.remove("theme-switching");
+      transition.finished.then(cleanup, cleanup);
+    },
+    [theme]
+  );
 
   const refreshBackendStatus = useCallback(async () => {
     const ok = await checkHealth();
@@ -165,7 +344,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!loading) return;
+    if (!loading) return undefined;
     const t1 = setTimeout(() => setAnalyzeStep(1), 650);
     return () => clearTimeout(t1);
   }, [loading]);
@@ -175,11 +354,16 @@ export default function App() {
     localStorage.setItem(MODEL_STORAGE_KEY, id);
   };
 
-  const fetchSuggestionsForAnalysis = async (analysis, jdText, modelId) => {
+  const fetchSuggestionsForAnalysis = async (
+    analysis,
+    jdText,
+    modelId,
+    refresh = false
+  ) => {
     setSuggestLoading(true);
     setSuggestError("");
     try {
-      const s = await getSuggestions(analysis, jdText, modelId);
+      const s = await getSuggestions(analysis, jdText, modelId, refresh);
       setSuggestions(s);
     } catch (err) {
       setSuggestError(err.message || "Could not load AI suggestions.");
@@ -198,7 +382,7 @@ export default function App() {
     setChatError("");
 
     if (!targetFile) {
-      setError("Please upload a resume (PDF or DOCX).");
+      setError("Please upload a résumé (PDF or DOCX).");
       return;
     }
     if (!targetJd.trim()) {
@@ -216,6 +400,15 @@ export default function App() {
       setChatMessages([CHAT_GREETING]);
       setActiveTab("suggestions");
       fetchSuggestionsForAnalysis(data, targetJd, selectedModel);
+
+      if (window.matchMedia("(max-width: 1023px)").matches) {
+        window.setTimeout(() => {
+          readoutRef.current?.scrollIntoView({
+            behavior: "smooth",
+            block: "start",
+          });
+        }, 160);
+      }
     } catch (err) {
       setError(err.message || "Analysis failed.");
       refreshBackendStatus();
@@ -298,7 +491,7 @@ export default function App() {
   const handleAskMissingSkill = (skill) => {
     setActiveTab("chat");
     setChatDraft(
-      `How can I authentically highlight ${skill} on my resume for this role?`
+      `How can I authentically highlight ${skill} on my résumé for this role?`
     );
     setChatFocusSignal((n) => n + 1);
   };
@@ -315,321 +508,316 @@ export default function App() {
     setChatMessages([]);
     setChatError("");
     setChatDraft("");
+    setActiveTab("suggestions");
   };
 
   const canSubmit = Boolean(file) && jobDescription.trim().length > 0 && !loading;
 
   return (
-    <div className="shell">
-      <header className="topbar no-print">
-        <div className="topbar__inner">
-          <div className="topbar__brand">
-            <span className="wordmark">
-              <span className="wordmark__serif">Resume Screener</span>
-              <span className="wordmark__badge">ATS</span>
-            </span>
-            <button
-              type="button"
-              className={`health-pill health-pill--${
-                apiOnline === true
-                  ? "online"
-                  : apiOnline === false
-                  ? "offline"
-                  : "checking"
-              }`}
-              onClick={refreshBackendStatus}
-              title="Click to re-check backend API status"
-            >
-              <span className="health-pill__dot" aria-hidden="true" />
-              <span className="mono">
-                {apiOnline === true
-                  ? "API Connected"
-                  : apiOnline === false
-                  ? "Offline"
-                  : "Checking API"}
-              </span>
-            </button>
-          </div>
+    <ClickSpark
+      sparkColor={theme === "dark" ? "#ff5a36" : "#e23d1b"}
+      sparkSize={12}
+      sparkRadius={26}
+      sparkCount={6}
+      sparkWidth={1.4}
+      duration={430}
+      easing="ease-out"
+      shape="line"
+      randomness={0.35}
+      glow={0.18}
+      layer="front"
+    >
+      <a className="skip-link" href="#screening-room">
+        Skip to screening room
+      </a>
 
-          <div className="topbar__controls">
-            <div className="topbar__model">
-              <ModelSelector
-                models={availableModels}
-                selectedId={selectedModel}
-                onSelect={handleModelSelect}
-                disabled={loading}
-                compact
-                ariaLabel="Global AI model"
+      <div className="site">
+        <SideRail
+          theme={theme}
+          onThemeChange={handleThemeChange}
+          apiOnline={apiOnline}
+          refreshBackendStatus={refreshBackendStatus}
+          activeSection={activeSection}
+        />
+
+        <MobileHeader
+          apiOnline={apiOnline}
+          theme={theme}
+          onThemeChange={handleThemeChange}
+          activeSection={activeSection}
+          open={mobileNavOpen}
+          onOpenChange={setMobileNavOpen}
+        />
+
+        <main className="site__main">
+          <Hero onDemo={handleLoadSampleDemo} loading={loading} />
+          <Marquee />
+
+          <section id="screening-room" className="workbench">
+            <div className="container">
+              <SectionHead
+                number="01"
+                kicker="The screening room"
+                title="Submit a specimen."
+                note="PDF / DOCX · 5 MB max · vector scoring"
               />
-            </div>
 
-            <button
-              type="button"
-              className="theme-toggle"
-              onClick={() =>
-                setTheme((prev) => (prev === "light" ? "dark" : "light"))
-              }
-              aria-label={`Switch to ${
-                theme === "light" ? "dark" : "light"
-              } theme`}
-            >
-              <span className="mono">
-                {theme === "light" ? "DARK" : "LIGHT"}
-              </span>
-            </button>
+              <div className="workbench__grid">
+                <aside className="intake no-print">
+                  <div className="panel panel--intake">
+                    <header className="panel__head">
+                      <span className="mono">Case intake</span>
+                      <span className="mono">Form 01-A</span>
+                    </header>
 
-            <a
-              href="https://raghvendrasingh-01.github.io/"
-              className="portfolio-link"
-            >
-              ← Back to Portfolio
-            </a>
-          </div>
-        </div>
-      </header>
+                    <form onSubmit={handleSubmit} className="intake__form">
+                      <div className="field">
+                        <div className="field__head">
+                          <label id="resume-label" className="field__label">
+                            <span className="field__num mono">01</span>
+                            Candidate résumé
+                          </label>
+                          <button
+                            type="button"
+                            className="text-btn"
+                            onClick={handleLoadSampleDemo}
+                            disabled={loading}
+                          >
+                            Use sample
+                          </button>
+                        </div>
+                        <FileDropzone
+                          file={file}
+                          onFileSelected={setFile}
+                          onError={setFileError}
+                          error={fileError}
+                          disabled={loading}
+                          labelledBy="resume-label"
+                        />
+                      </div>
 
-      <div className="workspace-container">
-        <section className="editorial-intro no-print">
-          <p className="eyebrow">AI Resume Screening System</p>
-          <h1 className="editorial-intro__title">
-            Precision Resume Audit &amp; Multi-Model ATS Guidance
-          </h1>
-          <p className="editorial-intro__sub">
-            Upload a PDF or DOCX resume and target job description for vector semantic scoring, interactive skill-gap triage, and side-by-side LLM coaching.
-          </p>
-        </section>
+                      <div className="field">
+                        <div className="field__head">
+                          <label htmlFor="jd-input" className="field__label">
+                            <span className="field__num mono">02</span>
+                            Target job description
+                          </label>
+                          <span className="field__count mono tnum">
+                            {jobDescription.length} chars
+                          </span>
+                        </div>
 
-        <main className="workspace-grid">
-          <aside className="input-rail no-print">
-            <div className="surface-card input-rail__card">
-              <form onSubmit={handleSubmit} className="rail-form">
-                <div className="rail-field">
-                  <div className="rail-field__head">
-                    <label id="resume-label" className="eyebrow">
-                      01 · Candidate Resume
-                    </label>
-                    <button
-                      type="button"
-                      className="demo-link"
-                      onClick={handleLoadSampleDemo}
-                      disabled={loading}
-                    >
-                      Load Sample Resume + JD
-                    </button>
+                        <div
+                          className="case-files"
+                          role="group"
+                          aria-label="Sample job descriptions"
+                        >
+                          {SAMPLE_JDS.map((sample, index) => (
+                            <button
+                              key={sample.id}
+                              type="button"
+                              className="case-file"
+                              onClick={() => setJobDescription(sample.text)}
+                              disabled={loading}
+                            >
+                              <span className="case-file__letter mono">
+                                {String.fromCharCode(65 + index)}
+                              </span>
+                              <span>{sample.label}</span>
+                            </button>
+                          ))}
+                        </div>
+
+                        <div className="textarea-wrap">
+                          <span className="textarea-wrap__gutter mono" aria-hidden="true">
+                            JD
+                          </span>
+                          <textarea
+                            id="jd-input"
+                            className="textarea"
+                            placeholder="Paste the target job description, or pick a case file above…"
+                            value={jobDescription}
+                            onChange={(e) => setJobDescription(e.target.value)}
+                            rows={9}
+                            disabled={loading}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="field">
+                        <div className="field__head">
+                          <span className="field__label">
+                            <span className="field__num mono">03</span>
+                            AI model
+                            <span className="field__optional mono">optional</span>
+                          </span>
+                          <span className="field__count mono tnum">
+                            {availableModels.length} available
+                          </span>
+                        </div>
+                        <ModelSelector
+                          models={availableModels}
+                          selectedId={selectedModel}
+                          onSelect={handleModelSelect}
+                          disabled={loading}
+                          compact
+                          ariaLabel="AI model for suggestions and coaching"
+                        />
+                      </div>
+
+                      <div className="intake__actions">
+                        <button
+                          type="submit"
+                          className="btn btn--primary btn--block intake__submit"
+                          disabled={!canSubmit}
+                        >
+                          {loading ? "Reading specimen…" : "Run ATS analysis"}
+                          <span className="btn__arrow" aria-hidden="true">
+                            →
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          className="text-btn text-btn--muted"
+                          onClick={handleReset}
+                          disabled={loading}
+                        >
+                          Reset form
+                        </button>
+                      </div>
+
+                      {loading && <AnalyzeProgress activeStep={analyzeStep} />}
+                      {error && <p className="alert alert--error">{error}</p>}
+
+                      <p className="intake__note mono">
+                        Files are processed in memory · not stored
+                      </p>
+                    </form>
                   </div>
-                  <FileDropzone
-                    file={file}
-                    onFileSelected={setFile}
-                    onError={setFileError}
-                    error={fileError}
-                    disabled={loading}
-                    labelledBy="resume-label"
-                  />
-                </div>
+                </aside>
 
-                <div className="rail-field">
-                  <div className="rail-field__head">
-                    <label htmlFor="jd-input" className="eyebrow">
-                      02 · Job Description
-                    </label>
-                    <span className="rail-field__count mono tnum">
-                      {jobDescription.length} chars
-                    </span>
-                  </div>
-
-                  <div className="sample-jd-chips" role="group" aria-label="Sample job descriptions">
-                    {SAMPLE_JDS.map((sample) => (
-                      <button
-                        key={sample.id}
-                        type="button"
-                        className="jd-chip"
-                        onClick={() => setJobDescription(sample.text)}
-                        disabled={loading}
-                      >
-                        {sample.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  <textarea
-                    id="jd-input"
-                    className="textarea"
-                    placeholder="Paste the target job description or pick a sample role chip above…"
-                    value={jobDescription}
-                    onChange={(e) => setJobDescription(e.target.value)}
-                    rows={9}
-                    disabled={loading}
-                  />
-                </div>
-
-                <div className="rail-actions">
-                  <button
-                    type="submit"
-                    className="btn btn--primary rail-actions__submit"
-                    disabled={!canSubmit}
-                  >
-                    {loading ? "Running ATS Audit…" : "Run ATS Analysis"}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn--outline"
-                    onClick={handleReset}
-                    disabled={loading}
-                  >
-                    Reset
-                  </button>
-                </div>
-
-                {loading && <AnalyzeProgress activeStep={analyzeStep} />}
-                {error && <p className="alert alert--error">{error}</p>}
-              </form>
-            </div>
-          </aside>
-
-          <section className="dossier-col">
-            {loading && (
-              <div className="surface-card dossier-placeholder">
-                <span className="eyebrow">Processing Pipeline</span>
-                <h2 className="dossier-placeholder__title">
-                  Building Candidate Dossier
-                </h2>
-                <p className="dossier-placeholder__sub">
-                  Parsing document structure, computing MiniLM embeddings, and auditing required skills.
-                </p>
-                <AnalyzeProgress activeStep={analyzeStep} />
-              </div>
-            )}
-
-            {!loading && !result && (
-              <div className="surface-card dossier-placeholder">
-                <span className="eyebrow">Awaiting Input</span>
-                <h2 className="dossier-placeholder__title">
-                  Ready for ATS Evaluation
-                </h2>
-                <p className="dossier-placeholder__sub">
-                  Attach a PDF or DOCX resume and a job description on the left, or launch an instant demonstration with realistic engineering data.
-                </p>
-                <div className="dossier-placeholder__steps">
-                  <div className="preview-step">
-                    <span className="mono tnum">01</span>
-                    <span>Semantic &amp; section-level embedding score</span>
-                  </div>
-                  <div className="preview-step">
-                    <span className="mono tnum">02</span>
-                    <span>Interactive matched vs. missing skill matrix</span>
-                  </div>
-                  <div className="preview-step">
-                    <span className="mono tnum">03</span>
-                    <span>Parallel 2-model rewrite comparison &amp; coach</span>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  className="btn btn--primary"
-                  onClick={handleLoadSampleDemo}
+                <section
+                  className="readout"
+                  aria-label="Analysis readout"
+                  ref={readoutRef}
                 >
-                  Load Sample Resume + JD
-                </button>
-              </div>
-            )}
+                  {loading && <ProcessingReadout activeStep={analyzeStep} />}
 
-            {!loading && result && (
-              <div className="dossier-stack">
-                <div className="surface-card dossier-card">
-                  <ScoreBar
-                    result={result}
-                    jobDescription={jobDescription}
-                    suggestions={suggestions}
-                  />
-                  <ScoreBreakdown result={result} />
-                  <SkillList
-                    skills={result.skills}
-                    onAskMissingSkill={handleAskMissingSkill}
-                  />
-                </div>
-
-                <div className="surface-card intel-card no-print">
-                  <div className="intel-tabs" role="tablist" aria-label="AI Intelligence Panels">
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={activeTab === "suggestions"}
-                      className={`intel-tab${
-                        activeTab === "suggestions" ? " intel-tab--active" : ""
-                      }`}
-                      onClick={() => setActiveTab("suggestions")}
-                    >
-                      AI Suggestions
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={activeTab === "compare"}
-                      className={`intel-tab${
-                        activeTab === "compare" ? " intel-tab--active" : ""
-                      }`}
-                      onClick={() => setActiveTab("compare")}
-                    >
-                      Compare Models
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={activeTab === "chat"}
-                      className={`intel-tab${
-                        activeTab === "chat" ? " intel-tab--active" : ""
-                      }`}
-                      onClick={() => setActiveTab("chat")}
-                    >
-                      Resume Coach Chat
-                    </button>
-                  </div>
-
-                  {activeTab === "chat" ? (
-                    <ChatBox
-                      messages={chatMessages}
-                      onSend={handleSendChat}
-                      loading={chatLoading}
-                      error={chatError}
-                      suggestions={buildChatSuggestions(result)}
-                      inputValue={chatDraft}
-                      onInputChange={setChatDraft}
-                      models={availableModels}
-                      focusSignal={chatFocusSignal}
-                    />
-                  ) : (
-                    <AiSuggestions
-                      loading={suggestLoading}
-                      error={suggestError}
-                      suggestions={suggestions}
-                      onRegenerate={() =>
-                        fetchSuggestionsForAnalysis(
-                          result,
-                          jobDescription,
-                          selectedModel
-                        )
-                      }
-                      models={availableModels}
-                      selectedModel={selectedModel}
-                      compareMode={activeTab === "compare"}
-                      onToggleCompareMode={(next) =>
-                        setActiveTab(next ? "compare" : "suggestions")
-                      }
-                      modelA={modelA}
-                      onSelectModelA={setModelA}
-                      modelB={modelB}
-                      onSelectModelB={setModelB}
-                      compareLoading={compareLoading}
-                      compareResults={compareResults}
-                      onRunCompare={handleRunCompare}
+                  {!loading && !result && (
+                    <EmptyReadout
+                      onDemo={handleLoadSampleDemo}
+                      loading={loading}
                     />
                   )}
-                </div>
+
+                  {!loading && result && (
+                    <div className="readout__stack">
+                      <ScoreBar
+                        result={result}
+                        jobDescription={jobDescription}
+                        suggestions={suggestions}
+                      />
+                      <ScoreBreakdown result={result} />
+                      <SkillList
+                        skills={result.skills}
+                        onAskMissingSkill={handleAskMissingSkill}
+                      />
+
+                      <div className="panel intel no-print">
+                        <div
+                          className="intel__tabs"
+                          role="tablist"
+                          aria-label="AI intelligence panels"
+                        >
+                          {INTEL_TABS.map((tab) => (
+                            <button
+                              key={tab.id}
+                              type="button"
+                              role="tab"
+                              id={`intel-tab-${tab.id}`}
+                              aria-selected={activeTab === tab.id}
+                              aria-controls="intel-panel"
+                              className={`intel__tab${
+                                activeTab === tab.id ? " is-active" : ""
+                              }`}
+                              onClick={() => setActiveTab(tab.id)}
+                            >
+                              <span className="mono">{tab.number}</span>
+                              <span>{tab.label}</span>
+                            </button>
+                          ))}
+                        </div>
+
+                        <div
+                          id="intel-panel"
+                          role="tabpanel"
+                          aria-labelledby={`intel-tab-${activeTab}`}
+                          className="intel__body"
+                        >
+                          {activeTab === "chat" ? (
+                            <ChatBox
+                              messages={chatMessages}
+                              onSend={handleSendChat}
+                              loading={chatLoading}
+                              error={chatError}
+                              suggestions={buildChatSuggestions(result)}
+                              inputValue={chatDraft}
+                              onInputChange={setChatDraft}
+                              models={availableModels}
+                              focusSignal={chatFocusSignal}
+                            />
+                          ) : (
+                            <AiSuggestions
+                              loading={suggestLoading}
+                              error={suggestError}
+                              suggestions={suggestions}
+                              onRegenerate={() =>
+                                fetchSuggestionsForAnalysis(
+                                  result,
+                                  jobDescription,
+                                  selectedModel,
+                                  true
+                                )
+                              }
+                              models={availableModels}
+                              selectedModel={selectedModel}
+                              compareMode={activeTab === "compare"}
+                              onToggleCompareMode={(next) =>
+                                setActiveTab(next ? "compare" : "suggestions")
+                              }
+                              modelA={modelA}
+                              onSelectModelA={setModelA}
+                              modelB={modelB}
+                              onSelectModelB={setModelB}
+                              compareLoading={compareLoading}
+                              compareResults={compareResults}
+                              onRunCompare={handleRunCompare}
+                            />
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="readout__end">
+                        <span className="mono">End of readout</span>
+                        <button
+                          type="button"
+                          className="text-btn"
+                          onClick={handleReset}
+                        >
+                          Start a new screening <span aria-hidden="true">↺</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </section>
               </div>
-            )}
+            </div>
           </section>
+
+          <Method />
+          <SiteFooter />
         </main>
       </div>
-    </div>
+    </ClickSpark>
   );
 }

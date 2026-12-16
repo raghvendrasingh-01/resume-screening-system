@@ -83,7 +83,12 @@ export async function analyzeResume(resumeFile, jobDescription) {
   return data;
 }
 
-export async function getSuggestions(analysis, jobDescription, model = "") {
+export async function getSuggestions(
+  analysis,
+  jobDescription,
+  model = "",
+  refresh = false
+) {
   const payload = {
     resume_text: analysis.resume_text || "",
     job_description: jobDescription,
@@ -92,6 +97,7 @@ export async function getSuggestions(analysis, jobDescription, model = "") {
     missing_skills: analysis.skills?.missing ?? [],
   };
   if (model) payload.model = model;
+  if (refresh) payload.refresh = true;
 
   const startedAt = performance.now();
   let response;

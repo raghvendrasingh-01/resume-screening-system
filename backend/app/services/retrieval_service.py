@@ -66,7 +66,7 @@ def retrieve_context(
         return chunks[:k]
 
     chunk_embeddings = encode_cached([c[1] for c in chunks])
-    query_embedding = encode([query])
+    query_embedding = encode_cached([query])
     scores = _st_util().cos_sim(query_embedding, chunk_embeddings)[0]
     ranked = sorted(
         range(len(chunks)), key=lambda i: float(scores[i]), reverse=True

@@ -1,56 +1,114 @@
+/* ==========================================================================
+   SHORTLIST — Résumé Intelligence
+   A forensic editorial design system: warm paper, hard rules, signal colour,
+   high-contrast serif display type, and a technical mono apparatus.
+   ========================================================================== */
+
 :root,
 [data-theme="light"] {
-  --bg: #F4F5F3;
-  --surface: #FFFFFF;
-  --surface-2: #FAFBF9;
-  --hairline: #E2E5E1;
-  --hairline-strong: #CBD0CA;
-  --ink: #111412;
-  --ink-secondary: #5A635E;
-  --emerald: #0F5C43;
-  --emerald-hover: #0B4734;
-  --emerald-tint: #E9F5F0;
-  --emerald-border: #B8DFCE;
-  --cobalt: #1D4ED8;
-  --cobalt-tint: #EFF6FF;
-  --cobalt-border: #BFDBFE;
-  --crimson: #B91C1C;
-  --crimson-tint: #FEF2F2;
-  --crimson-border: #FECACA;
-  --btn-primary-bg: #0F5C43;
-  --btn-primary-hover: #0B4734;
-  --btn-primary-fg: #FFFFFF;
-  --shadow-card: 0 1px 2px rgba(17, 20, 18, 0.04);
-  --shadow-popover: 0 10px 28px rgba(17, 20, 18, 0.09);
+  --paper: #f1ede2;
+  --paper-deep: #e8e2d3;
+  --paper-warm: #f7f3e9;
+  --surface: #f7f3e9;
+  --surface-2: #ece6d7;
 
-  --serif: "Instrument Serif", Georgia, "Times New Roman", serif;
-  --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --ink: #141812;
+  --ink-2: #4d5349;
+  --ink-3: #7c8174;
+
+  --line: #d3cbb8;
+  --line-strong: #afa58d;
+
+  --signal: #e23d1b;
+  --signal-deep: #b72e11;
+  --signal-tint: #fbe4da;
+
+  --acid: #ddf247;
+  --acid-deep: #a9c51c;
+
+  --forest: #1e4d36;
+  --forest-tint: #dde9df;
+
+  --success: #1f6b4a;
+  --success-tint: #ddebe2;
+
+  --danger: #b3261e;
+  --danger-tint: #f8e2dd;
+
+  --amber: #8a5510;
+  --amber-tint: #f6e8ce;
+
+  --panel-ink: #141812;
+  --panel-ink-2: #1b211a;
+  --panel-ink-text: #f1ede1;
+  --panel-ink-muted: #b9beaf;
+  --panel-ink-line: #3a4235;
+
+  --shadow: 0 1px 0 rgba(20, 24, 18, 0.06);
+  --shadow-lift: 7px 7px 0 rgba(20, 24, 18, 0.07);
+  --shadow-lift-signal: 7px 7px 0 rgba(226, 61, 27, 0.18);
+
+  --rail-w: 252px;
+  --maxw: 1440px;
+  --gutter: clamp(20px, 3.4vw, 56px);
+  --radius: 0px;
+  --radius-sm: 2px;
+
+  --display: "Fraunces", "Iowan Old Style", Georgia, "Times New Roman", serif;
+  --sans: "Space Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --speed: 220ms;
+
+  color-scheme: light;
 }
 
 [data-theme="dark"] {
-  --bg: #0E1110;
-  --surface: #161A18;
-  --surface-2: #1D221F;
-  --hairline: #262D29;
-  --hairline-strong: #353F39;
-  --ink: #EEF1EE;
-  --ink-secondary: #9CA6A0;
-  --emerald: #34D399;
-  --emerald-hover: #10B981;
-  --emerald-tint: rgba(52, 211, 153, 0.12);
-  --emerald-border: rgba(52, 211, 153, 0.3);
-  --cobalt: #60A5FA;
-  --cobalt-tint: rgba(96, 165, 250, 0.12);
-  --cobalt-border: rgba(96, 165, 250, 0.3);
-  --crimson: #F87171;
-  --crimson-tint: rgba(248, 113, 113, 0.12);
-  --crimson-border: rgba(248, 113, 113, 0.3);
-  --btn-primary-bg: #0F5C43;
-  --btn-primary-hover: #137354;
-  --btn-primary-fg: #FFFFFF;
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25);
-  --shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.45);
+  --paper: #0b0e0b;
+  --paper-deep: #070907;
+  --paper-warm: #11150f;
+  --surface: #131811;
+  --surface-2: #1a2018;
+
+  --ink: #f1ede1;
+  --ink-2: #b2b6a7;
+  --ink-3: #7f8578;
+
+  --line: #2b3228;
+  --line-strong: #4a5344;
+
+  --signal: #ff5a36;
+  --signal-deep: #ff7b5d;
+  --signal-tint: rgba(255, 90, 54, 0.12);
+
+  --acid: #ddf247;
+  --acid-deep: #eeff87;
+
+  --forest: #83c7a0;
+  --forest-tint: rgba(131, 199, 160, 0.12);
+
+  --success: #72d6a5;
+  --success-tint: rgba(114, 214, 165, 0.1);
+
+  --danger: #ff7a6b;
+  --danger-tint: rgba(255, 122, 107, 0.1);
+
+  --amber: #e5b36b;
+  --amber-tint: rgba(229, 179, 107, 0.1);
+
+  --panel-ink: #1a2018;
+  --panel-ink-2: #21281f;
+  --panel-ink-text: #f1ede1;
+  --panel-ink-muted: #b9beaf;
+  --panel-ink-line: #3c4538;
+
+  --shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+  --shadow-lift: 7px 7px 0 rgba(0, 0, 0, 0.35);
+  --shadow-lift-signal: 7px 7px 0 rgba(255, 90, 54, 0.22);
+
+  color-scheme: dark;
 }
 
 *,
@@ -59,40 +117,174 @@
   box-sizing: border-box;
 }
 
-html,
-body {
-  margin: 0;
-  padding: 0;
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 88px;
 }
 
 body {
+  margin: 0;
   min-height: 100vh;
-  background-color: var(--bg);
+  background-color: var(--paper);
   color: var(--ink);
   font-family: var(--sans);
-  font-size: 14px;
-  line-height: 1.55;
+  font-size: 15px;
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  transition: background-color 0.18s ease, color 0.18s ease;
+  overflow-x: hidden;
+}
+
+/* Theme transition ---------------------------------------------------------
+   Paper <-> Night uses the View Transitions API when supported: the incoming
+   theme is revealed as a circular wipe growing out of the toggle button.
+   The JS fallback toggles `.theme-transition` for a short color crossfade. */
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 0;
+}
+
+::view-transition-new(root) {
+  z-index: 1;
+  animation: theme-reveal 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes theme-reveal {
+  from {
+    clip-path: circle(0 at var(--theme-x, 50vw) var(--theme-y, 50vh));
+  }
+  to {
+    clip-path: circle(
+      var(--theme-radius, 150vmax) at var(--theme-x, 50vw) var(--theme-y, 50vh)
+    );
+  }
+}
+
+/* Keep both snapshots crisp: background/color transitions must not smear
+   while the browser captures old and new theme frames. */
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: none !important;
+}
+
+/* Fallback for browsers without View Transitions. */
+html.theme-transition,
+html.theme-transition *,
+html.theme-transition *::before,
+html.theme-transition *::after {
+  transition:
+    background-color 320ms ease,
+    color 320ms ease,
+    border-color 320ms ease,
+    fill 320ms ease,
+    stroke 320ms ease,
+    box-shadow 320ms ease !important;
+}
+
+/* Paper grain — kept beneath interactive content. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.05;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+[data-theme="dark"] body::before {
+  opacity: 0.035;
+  mix-blend-mode: screen;
+}
+
+#root {
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+}
+
+::selection {
+  background: var(--signal);
+  color: var(--paper-warm);
 }
 
 h1,
 h2,
 h3,
 h4,
-p {
+h5,
+p,
+figure,
+blockquote,
+dl,
+dd {
   margin: 0;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--display);
+  font-weight: 400;
+  line-height: 1.04;
+  letter-spacing: -0.025em;
+  font-variation-settings: "opsz" 100, "SOFT" 0, "WONK" 0;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
 }
 
 button,
 input,
-textarea {
-  font-family: inherit;
+textarea,
+select {
+  font: inherit;
+  color: inherit;
 }
+
+button {
+  cursor: pointer;
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+}
+
+li {
+  list-style: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 3px;
+}
+
+/* --------------------------------------------------------------------------
+   Type utilities
+   -------------------------------------------------------------------------- */
 
 .mono {
   font-family: var(--mono);
+  font-variant-ligatures: none;
 }
 
 .tnum {
@@ -100,21 +292,339 @@ textarea {
 }
 
 .eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.eyebrow::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  background: var(--signal);
+  flex: none;
+}
+
+.eyebrow--plain::before {
+  display: none;
+}
+
+.display-italic {
+  font-style: italic;
+  font-variation-settings: "opsz" 144, "SOFT" 0, "WONK" 1;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: fixed;
+  top: 10px;
+  left: 10px;
+  z-index: 1000;
+  padding: 10px 16px;
+  background: var(--ink);
+  color: var(--paper-warm);
+  font-family: var(--mono);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  transform: translateY(-160%);
+  transition: transform 160ms ease;
+}
+
+.skip-link:focus-visible {
+  transform: translateY(0);
+}
+
+/* --------------------------------------------------------------------------
+   Shared primitives
+   -------------------------------------------------------------------------- */
+
+.container {
+  width: 100%;
+  max-width: var(--maxw);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.rule {
+  height: 1px;
+  background: var(--line);
+  border: 0;
+}
+
+.dot {
   display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+
+.dot--live {
+  background: var(--acid-deep);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--acid-deep) 18%, transparent);
+  animation: pulse-dot 2.4s ease-in-out infinite;
+}
+
+.dot--signal {
+  background: var(--signal);
+}
+
+.dot--success {
+  background: var(--success);
+}
+
+.dot--offline {
+  background: var(--danger);
+}
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--acid-deep) 18%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--acid-deep) 4%, transparent);
+  }
+}
+
+/* Buttons */
+
+.btn {
+  --btn-bg: transparent;
+  --btn-fg: var(--ink);
+  --btn-border: var(--line-strong);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 12px 20px;
+  border: 1px solid var(--btn-border);
+  border-radius: var(--radius);
+  background: var(--btn-bg);
+  color: var(--btn-fg);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  text-align: center;
+  transition:
+    background-color var(--speed) var(--ease-out),
+    color var(--speed) var(--ease-out),
+    border-color var(--speed) var(--ease-out),
+    transform var(--speed) var(--ease-out),
+    box-shadow var(--speed) var(--ease-out);
+}
+
+.btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.btn--primary {
+  --btn-bg: var(--ink);
+  --btn-fg: var(--paper-warm);
+  --btn-border: var(--ink);
+}
+
+.btn--primary:hover:not(:disabled) {
+  --btn-bg: var(--signal);
+  --btn-border: var(--signal);
+  --btn-fg: var(--paper-warm);
+  box-shadow: var(--shadow-lift-signal);
+}
+
+.btn--signal {
+  --btn-bg: var(--signal);
+  --btn-fg: var(--paper-warm);
+  --btn-border: var(--signal);
+}
+
+.btn--signal:hover:not(:disabled) {
+  --btn-bg: var(--ink);
+  --btn-border: var(--ink);
+  box-shadow: var(--shadow-lift);
+}
+
+.btn--outline {
+  --btn-bg: transparent;
+  --btn-fg: var(--ink);
+  --btn-border: var(--line-strong);
+}
+
+.btn--outline:hover:not(:disabled) {
+  --btn-border: var(--ink);
+  --btn-bg: var(--surface);
+}
+
+.btn--ghost {
+  --btn-bg: transparent;
+  --btn-fg: var(--ink);
+  --btn-border: transparent;
+  padding-inline: 6px;
+}
+
+.btn--ghost:hover:not(:disabled) {
+  --btn-fg: var(--signal);
+}
+
+.btn--block {
+  width: 100%;
+}
+
+.btn__arrow {
+  display: inline-block;
+  font-size: 15px;
+  line-height: 1;
+  transition: transform var(--speed) var(--ease-out);
+}
+
+.btn:hover .btn__arrow {
+  transform: translateX(4px);
+}
+
+.btn__tag {
+  display: inline-flex;
+  align-items: center;
+  height: 17px;
+  padding: 0 4px;
+  border: 1px solid currentColor;
+  font-size: 8.5px;
+  letter-spacing: 0.08em;
+  opacity: 0.7;
+}
+
+.text-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  background: none;
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transition: color var(--speed) ease, border-color var(--speed) ease;
+}
+
+.text-btn:hover {
+  color: var(--signal);
+  border-bottom-color: var(--signal);
+}
+
+.text-btn--muted {
+  color: var(--ink-3);
+}
+
+.text-btn--muted:hover {
+  color: var(--ink);
+  border-bottom-color: var(--ink);
+}
+
+/* Alerts */
+
+.alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 13px;
+  border: 1px solid var(--danger);
+  border-left-width: 4px;
+  border-radius: var(--radius);
+  background: var(--danger-tint);
+  color: var(--danger);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.alert::before {
+  content: "!";
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  flex: none;
+  border: 1px solid currentColor;
   font-family: var(--mono);
   font-size: 11px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--ink-secondary);
 }
 
+/* Scrollbar */
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border: 2px solid var(--paper);
+}
+
+/* Reduced motion */
+
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
   *,
   *::before,
   *::after {
     animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
+  }
+
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none !important;
   }
 }

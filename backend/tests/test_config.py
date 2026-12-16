@@ -17,7 +17,8 @@ def test_defaults_load():
     # New rate-limit + LLM toggles have sane defaults.
     assert s.RATE_LIMIT_ENABLED is True
     assert "/minute" in s.RATE_LIMIT_ANALYZE
-    assert s.LLM_SKILL_EXTRACTION is True
+    # LLM skill extraction is opt-in so /analyze stays fast and deterministic.
+    assert s.LLM_SKILL_EXTRACTION is False
 
 
 def test_cors_origins_default_is_list():

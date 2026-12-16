@@ -20,6 +20,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 
 from app.config import get_settings
 from app.rate_limit import install_rate_limiting
@@ -36,9 +37,12 @@ def _warm_model() -> None:
     the app — the model will simply load lazily on first use instead.
     """
     try:
-        from app.services.nlp_service import get_model
+        from app.services.nlp_service import encode, get_model
 
         get_model()
+        # One tiny forward pass warms the tokenizer + inference path so the
+        # first real /analyze request does not pay that cost.
+        encode(["warmup"])
         logger.info("Embedding model warmed up.")
     except Exception as exc:  # pragma: no cover - defensive
         logger.warning("Model warmup failed (will load lazily): %s", exc)
@@ -64,6 +68,10 @@ def create_app() -> FastAPI:
 
     # Per-IP rate limiting (slowapi). No-op when RATE_LIMIT_ENABLED is false.
     install_rate_limiting(app)
+
+    # Compress JSON responses (analyse payloads include the full résumé text)
+    # once they exceed ~1 KB. Keeps mobile/wifi transfers snappy.
+    app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=5)
 
     # Allow the React dev frontend to call the API from the browser.
     # The API is stateless and uses no cookies/credentials, so we keep

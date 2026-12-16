@@ -206,6 +206,7 @@ async def suggest(request: Request, body: SuggestRequest) -> SuggestResponse:
             matched_skills=body.matched_skills,
             missing_skills=body.missing_skills,
             model_override=body.model,
+            refresh=body.refresh,
         )
     except LLMError as exc:
         raise HTTPException(

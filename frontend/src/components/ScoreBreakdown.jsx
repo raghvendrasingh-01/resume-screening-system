@@ -6,23 +6,28 @@ function toneFor(value) {
   return "tailoring";
 }
 
-function MetricRow({ label, hint, value }) {
+function Metric({ index, label, hint, value }) {
   const pct = Math.max(0, Math.min(100, Number(value) || 0));
   const tone = toneFor(pct);
+
   return (
-    <div className="metric-row">
-      <div className="metric-row__label-col">
-        <span className="metric-row__label">{label}</span>
-        {hint && <span className="metric-row__hint">{hint}</span>}
+    <article className={`metric metric--${tone}`}>
+      <div className="metric__top">
+        <span className="metric__index mono">{String(index).padStart(2, "0")}</span>
+        <h3 className="metric__label">{label}</h3>
       </div>
-      <div className="metric-row__track" aria-hidden="true">
-        <div
-          className={`metric-row__fill metric-row__fill--${tone}`}
-          style={{ width: `${pct}%` }}
-        />
+
+      <div className="metric__value">
+        <span className="tnum">{pct.toFixed(1)}</span>
+        <small>%</small>
       </div>
-      <span className="metric-row__value tnum">{pct.toFixed(1)}%</span>
-    </div>
+
+      <div className="metric__track" aria-hidden="true">
+        <span style={{ width: `${pct}%` }} />
+      </div>
+
+      <p className="metric__hint">{hint}</p>
+    </article>
   );
 }
 
@@ -37,49 +42,70 @@ export default function ScoreBreakdown({ result }) {
   const sections = Array.isArray(breakdown.sections) ? breakdown.sections : [];
 
   return (
-    <section className="dossier-section" aria-labelledby="breakdown-heading">
-      <div className="dossier-section__head">
-        <h2 id="breakdown-heading" className="dossier-section__title">
-          Precision Breakdown
+    <section className="panel breakdown" aria-labelledby="breakdown-heading">
+      <header className="panel__head">
+        <span className="mono">Precision breakdown</span>
+        <span className="mono">4-metric index</span>
+      </header>
+
+      <div className="breakdown__intro">
+        <h2 id="breakdown-heading" className="breakdown__title">
+          What the score is made of.
         </h2>
-        <span className="dossier-section__meta mono">4-METRIC INDEX</span>
+        <p>
+          A composite read of meaning, evidence, and language. No single metric
+          carries the verdict.
+        </p>
       </div>
 
-      <div className="metric-grid">
-        <MetricRow
-          label="Semantic Similarity"
-          hint="Full-document vector cosine"
+      <div className="breakdown__grid">
+        <Metric
+          index={1}
+          label="Semantic similarity"
+          hint="Full-document vector cosine against the JD"
           value={semantic}
         />
-        <MetricRow
-          label="Skill Coverage"
-          hint="Matched vs. required JD skills"
+        <Metric
+          index={2}
+          label="Skill coverage"
+          hint="Matched vs. required skills in the skill bank"
           value={coverage}
         />
-        <MetricRow
-          label="Keyword Alignment"
+        <Metric
+          index={3}
+          label="Keyword alignment"
           hint="Section & technical term density"
           value={alignment}
         />
-        <MetricRow
-          label="Overall Score"
+        <Metric
+          index={4}
+          label="Overall score"
           hint="Composite ATS readiness"
           value={overall}
         />
       </div>
 
       {sections.length > 0 && (
-        <div className="section-pills">
-          <span className="eyebrow">Section Similarity</span>
-          <div className="section-pills__row">
-            {sections.map((s) => (
-              <div key={s.section} className="section-chip">
-                <span className="section-chip__name">{s.section}</span>
-                <span className="section-chip__score tnum">
-                  {(Number(s.score) || 0).toFixed(1)}%
-                </span>
-              </div>
-            ))}
+        <div className="breakdown__sections">
+          <div className="breakdown__sections-head">
+            <span className="eyebrow">Section similarity</span>
+            <span className="mono">SECTION / SCORE</span>
+          </div>
+          <div className="section-chips">
+            {sections.map((s) => {
+              const score = Math.max(0, Math.min(100, Number(s.score) || 0));
+              return (
+                <div key={s.section} className="section-chip">
+                  <span className="section-chip__name">{s.section}</span>
+                  <span className="section-chip__track" aria-hidden="true">
+                    <i style={{ width: `${score}%` }} />
+                  </span>
+                  <span className="section-chip__value mono tnum">
+                    {score.toFixed(1)}%
+                  </span>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}
